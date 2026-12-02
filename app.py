@@ -19,6 +19,13 @@ def limpiar_texto(valor):
     return " ".join(str(valor).replace("\xa0", " ").replace("\n", " ").split()).strip()
 
 
+def es_columna_entera(serie):
+    limpia = serie.dropna()
+    if limpia.empty:
+        return False
+    return all(float(x).is_integer() for x in limpia)
+
+
 @st.cache_data
 def cargar_datos():
     df = pd.read_excel("datos_estudiantes.xlsx", sheet_name="Sheet1")
@@ -29,7 +36,6 @@ def cargar_datos():
 try:
     df = cargar_datos()
 
-    # Mapeo de columnas de hábitos y calificaciones del Excel
     col_last_grade = "What was your grade the last period? (Specify) Example: 6.7"
     col_current_grade = "What is your grade in the current period? (Approximately)"
     col_study_hours = "How many hours do you study outside class?"
@@ -43,7 +49,6 @@ try:
     col_distracted = "How often do you feel distracted while studying?"
     col_study_place = "Where do you usually study?"
 
-    # Convertir variables de comportamiento a valores numéricos ordenados
     mapa_estudio = {"0": 0, "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6 or more": 6}
     mapa_si_no = {"No": 0, "Yes": 1}
     mapa_asistencia = {
@@ -95,14 +100,15 @@ try:
         df[col_last_grade], errors="coerce"
     )
 
-    # Rellenar faltantes en variables predictoras con la mediana y quitar filas sin variable objetivo
     for col in data.columns:
         if col != "Calificación periodo anterior":
             data[col] = data[col].fillna(data[col].median())
 
     data = data.dropna(subset=["Calificación periodo anterior"]).copy()
 
-    st.caption(f"Encuestas cargadas en el Excel: **{len(df)}** | Registros válidos para modelar: **{len(data)}**")
+    st.caption(
+        f"Encuestas cargadas en el Excel: **{len(df)}** | Registros válidos para modelar: **{len(data)}**"
+    )
 
     X = data.drop(columns=["Calificación periodo anterior"])
     Y = data["Calificación periodo anterior"]
@@ -134,9 +140,7 @@ try:
             if val_min == val_max:
                 val_max = val_min + 1.0
 
-            # Usar paso entero cuando los valores originales son enteros
-            es_entero = float(X[col].dropna().apply(float.is_integer).all())
-            if es_entero:
+            if es_columna_entera(X[col]):
                 val = st.slider(
                     f"**{col}**",
                     min_value=int(val_min),
